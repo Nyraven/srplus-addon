@@ -25,6 +25,7 @@ local Hooks = GL.SRPlusHooks;
 local REQUIRED = {
     "CommMessage.new",
     "RollOff.start",
+    "RollOff.postStartMessage",
     "RollOff.processRoll",
     "RollOff.buildSortedRollData",
     "RollOff.award",
@@ -115,6 +116,7 @@ function Hooks:install()
     self:injectCommands();
     self:hookRollStartPayload();
     self:hookRollStart();
+    self:hookStartAnnouncement();
     self:hookProcessRoll();
     self:hookSortedRollData();
     self:hookRollerUI();
@@ -464,6 +466,77 @@ function Hooks:hookAwardHistory()
         ) then
             GL.DB:set("AwardHistory." .. checksum .. ".srplusID", id);
         end
+    end);
+end
+
+--[[ ROLL START ANNOUNCEMENT ]]
+
+--- Gargul's start message tells the raid to /roll for MS, which is wrong for anyone holding a plus on the item.
+--- Right after the reserved-by line, each plus holder gets their own range spelled out: "Name /roll 30-130"
+---
+---@return nil
+function Hooks:hookStartAnnouncement()
+    wrap(GL.RollOff, "postStartMessage", nil, function (_, _, itemLink)
+        if (not SRPlus:available()
+            or not GL.Settings:get("MasterLooting.announceRollStart")
+            or not GL.Settings:get("SoftRes.announceInfoWhenRolling")
+            or type(itemLink) ~= "string"
+        ) then
+            return;
+        end
+
+        local itemID = GL:getItemIDFromLink(itemLink);
+        if (not GL:higherThanZero(itemID)) then
+            return;
+        end
+
+        local Seen, Holders = {}, {};
+        for _, playerName in pairs(SRPlus:byItemID(itemID)) do
+            if (not Seen[playerName]) then
+                Seen[playerName] = true;
+
+                local low, high = SRPlus:rangeFor(playerName, itemID);
+                if (low) then
+                    tinsert(Holders, { name = GL:capitalize(playerName), low = low, high = high, });
+                end
+            end
+        end
+
+        if (GL:empty(Holders)) then
+            return;
+        end
+
+        table.sort(Holders, function (a, b)
+            if (a.low ~= b.low) then
+                return a.low > b.low;
+            end
+
+            return a.name < b.name;
+        end);
+
+        -- Chat messages cap at 255 characters, so long lists go out in more than one line
+        local prefix = L["Plus rolls:"] .. " ";
+        local Parts, length = {}, #prefix;
+        local flush = function ()
+            if (not GL:empty(Parts)) then
+                GL:sendChatMessage(prefix .. table.concat(Parts, ", "), "GROUP");
+            end
+
+            Parts, length = {}, #prefix;
+        end;
+
+        for _, Holder in ipairs(Holders) do
+            local part = ("%s /roll %d-%d"):format(Holder.name, Holder.low, Holder.high);
+
+            if (length + #part + 2 > 240) then
+                flush();
+            end
+
+            tinsert(Parts, part);
+            length = length + #part + 2;
+        end
+
+        flush();
     end);
 end
 

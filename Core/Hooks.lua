@@ -116,6 +116,7 @@ function Hooks:install()
     self:hookRollStart();
     self:hookProcessRoll();
     self:hookSortedRollData();
+    self:hookRollerUI();
     self:hookSoftRes();
     self:hookMasterLooterDialog();
     self:hookImporter();
@@ -339,6 +340,51 @@ function Hooks:hookSortedRollData()
 
                     Row.rollNotes = Notes;
                 end
+            end
+        end
+    end);
+end
+
+--- Stock Gargul only gives bad luck protection buttons a tooltip. The SR+ button gets one too, so a
+--- raider can see the lifted range before they click.
+---
+---@return nil
+function Hooks:hookRollerUI()
+    if (not GL.RollerUI or type(GL.RollerUI.draw) ~= "function") then
+        return;
+    end
+
+    wrap(GL.RollerUI, "draw", nil, function (self, _, _, _, _, _, SupportedRolls)
+        if (type(SupportedRolls) ~= "table" or type(self.RollButtons) ~= "table") then
+            return;
+        end
+
+        for index, Button in ipairs(self.RollButtons) do
+            local Bracket = SupportedRolls[index];
+
+            if (type(Bracket) == "table"
+                and Bracket[1] == SRPlus.identifier
+                and Button:GetText() == SRPlus.identifier
+            ) then
+                local low, high = math.floor(tonumber(Bracket[2]) or 0), math.floor(tonumber(Bracket[3]) or 0);
+                local existingOnEnter, existingOnLeave = Button:GetScript("OnEnter"), Button:GetScript("OnLeave");
+
+                Button:SetScript("OnEnter", function ()
+                    if (existingOnEnter) then
+                        existingOnEnter(Button);
+                    end
+
+                    GameTooltip:SetOwner(Button, "ANCHOR_TOP");
+                    GameTooltip:SetText((L["%s Roll: %s-%s"]):format(SRPlus.identifier, low, high));
+                    GameTooltip:AddLine(L["Your plus on this item lifts your whole roll"], 1, 1, 1, true);
+                    GameTooltip:Show();
+                end);
+                Button:SetScript("OnLeave", function ()
+                    GameTooltip:Hide();
+                    if (existingOnLeave) then
+                        existingOnLeave(Button);
+                    end
+                end);
             end
         end
     end);

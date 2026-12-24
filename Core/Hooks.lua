@@ -1,0 +1,555 @@
+local L = Gargul_L;
+
+---@type GL
+local GL = _G.Gargul;
+
+---@type Constants
+local Constants = GL.Data.Constants;
+
+---@type SRPlus
+local SRPlus = GL.SRPlus;
+
+--- Everything that attaches SR+ to a running Gargul lives here. Gargul's methods are replaced by
+--- wrappers that call the original and add the SR+ behavior around it, so no Gargul code is copied
+--- and a Gargul update that keeps these names keeps working. Every wrapper fails closed: an error
+--- in our half never stops the original from running.
+---@class SRPlusHooks
+GL.SRPlusHooks = {
+    _installed = false,
+};
+
+---@type SRPlusHooks
+local Hooks = GL.SRPlusHooks;
+
+--- Without these there is no SR+, so a missing one stops the install
+local REQUIRED = {
+    "CommMessage.new",
+    "RollOff.start",
+    "RollOff.processRoll",
+    "RollOff.buildSortedRollData",
+    "SoftRes.idIsReserved",
+    "SoftRes.playerReserveAmountsByItemID",
+    "SoftRes.tooltipLines",
+    "Commands.call",
+};
+
+--- Query methods on SoftRes that count when either side says yes
+local EITHER = {
+    "idIsReserved",
+    "linkIsReserved",
+    "IDIsHardReserved",
+    "linkIsHardReserved",
+    "itemIDIsReservedByPlayer",
+    "itemIsReservedByMe",
+    "itemLinkIsReservedByMe",
+};
+
+--- Methods that return reserve details: an SR+ night takes precedence over a softres import
+local PREFER = {
+    "playerReserveAmountsByItemID",
+    "playerReserveAmountsByItemLink",
+    "playerReservesOnItem",
+    "getDetailsForPlayer",
+    "tooltipLines",
+};
+
+local SR_NOTE_COLOR = "|c00F48CBA";
+
+---@param path string
+---@return boolean
+local function isFunction(path)
+    return type(GL:tableGet(GL, path)) == "function";
+end
+
+--- Wrap a method so our code runs around the original without ever breaking it
+---
+---@param Owner table
+---@param method string
+---@param before function|nil Receives (Owner, ...), may return replacement arguments
+---@param after function|nil Receives (Owner, Results, ...)
+---@return boolean
+local function wrap(Owner, method, before, after)
+    local original = Owner[method];
+
+    if (type(original) ~= "function") then
+        return false;
+    end
+
+    Owner[method] = function (self, ...)
+        if (before) then
+            pcall(before, self, ...);
+        end
+
+        local Results = { original(self, ...) };
+
+        if (after) then
+            pcall(after, self, Results, ...);
+        end
+
+        return unpack(Results);
+    end;
+
+    return true;
+end
+
+---@return boolean
+function Hooks:install()
+    if (self._installed) then
+        return true;
+    end
+
+    local Missing = {};
+    for _, path in ipairs(REQUIRED) do
+        if (not isFunction(path)) then
+            tinsert(Missing, path);
+        end
+    end
+
+    if (not GL:empty(Missing)) then
+        GL:warning(("SR+ for Gargul can't attach to this version of Gargul (missing %s). Update both addons."):format(table.concat(Missing, ", ")));
+        return false;
+    end
+
+    self:injectSettings();
+    self:injectCommands();
+    self:hookRollStartPayload();
+    self:hookRollStart();
+    self:hookProcessRoll();
+    self:hookSortedRollData();
+    self:hookSoftRes();
+    self:hookMasterLooterDialog();
+    self:hookImporter();
+    self:hookBonusFeatures();
+
+    self._installed = true;
+    return true;
+end
+
+--[[ SETTINGS AND COMMANDS ]]
+
+--- Settings:get falls back to the defaults table at call time, so adding ours there is enough
+---
+---@return nil
+function Hooks:injectSettings()
+    GL.Data.DefaultSettings.SRPlus = GL.Data.DefaultSettings.SRPlus or {
+        enableTooltips = true,
+        enableWhisperCommand = true,
+        fixPlayerNames = true,
+        hideInfoOfPeopleNotInGroup = true,
+    };
+
+    local Sections = GL:tableGet(GL, "Interface.Settings.Overview.Sections");
+    if (type(Sections) ~= "table") then
+        return;
+    end
+
+    local afterIndex;
+    for index, Entry in ipairs(Sections) do
+        if (Entry[2] == "SRPlus") then
+            return;
+        end
+
+        if (Entry[2] == "SoftRes") then
+            afterIndex = index;
+        end
+    end
+
+    tinsert(Sections, (afterIndex or #Sections) + 1, { L["SR+"], "SRPlus", });
+end
+
+---@return nil
+function Hooks:injectCommands()
+    local Commands = GL.Commands;
+
+    if (type(Commands.CommandDescriptions) == "table") then
+        Commands.CommandDescriptions.srplus = "Open either the SR+ import window if there's no data available or open the SR+ overview";
+    end
+
+    if (type(Commands.ShorthandDictionary) == "table") then
+        Commands.ShorthandDictionary["sr+"] = "srplus";
+        Commands.ShorthandDictionary.srp = "srplus";
+    end
+
+    if (type(Commands.Dictionary) == "table") then
+        Commands.Dictionary.srplus = function () SRPlus:draw(); end;
+    end
+end
+
+--[[ ROLL OFFS ]]
+
+--- A roll start carries which SR+ night the loot master runs, so raiders can fetch it if theirs is stale.
+--- Plain Gargul ignores the extra field.
+---
+---@return nil
+function Hooks:hookRollStartPayload()
+    local originalNew = GL.CommMessage.new;
+
+    GL.CommMessage.new = function (Args, ...)
+        if (type(Args) == "table"
+            and Args.action == Constants.Comm.Actions.startRollOff
+            and type(Args.content) == "table"
+            and Args.content.sp == nil
+        ) then
+            pcall(function ()
+                Args.content.sp = SRPlus:payloadForStart();
+            end);
+        end
+
+        return originalNew(Args, ...);
+    end;
+end
+
+--- Before the roll off starts: sync our data and swap the MS bracket for an SR+ one when we hold a plus
+---
+---@return nil
+function Hooks:hookRollStart()
+    wrap(GL.RollOff, "start", function (_, CommMessage)
+        local content = type(CommMessage) == "table" and CommMessage.content or nil;
+
+        if (type(content) ~= "table") then
+            return;
+        end
+
+        SRPlus:syncFromStart(content.sp);
+
+        if (not SRPlus:available()
+            or type(content.item) ~= "string"
+        ) then
+            return;
+        end
+
+        local itemID = tonumber(strmatch(content.item, "item:(%d+)"));
+        if (not itemID) then
+            return;
+        end
+
+        -- Never touch the table the loot master's settings handed us
+        local SupportedRolls = GL:cloneTable(content.SupportedRolls or {});
+        SRPlus:applyToSupportedRolls(SupportedRolls, itemID);
+        content.SupportedRolls = SupportedRolls;
+    end);
+end
+
+--- Gargul classifies a roll by matching its range against the bracket settings. An SR+ range is
+--- unique per player and item, so the matching bracket is lent to that table for the one call.
+---
+---@return nil
+function Hooks:hookProcessRoll()
+    local RollOff = GL.RollOff;
+    local original = RollOff.processRoll;
+
+    RollOff.processRoll = function (self, message, ...)
+        if (not SRPlus:available()
+            or not RollOff.listeningForRolls
+            or type(message) ~= "string"
+        ) then
+            return original(self, message, ...);
+        end
+
+        local Brackets = GL.Settings:get("RollTracking.Brackets", {});
+        local Injected = {};
+
+        if (type(Brackets) == "table") then
+            pcall(function ()
+                local itemID = self.CurrentRollOff and self.CurrentRollOff.itemID;
+
+                for roller, _, low, high in string.gmatch(message, RollOff.rollPattern) do
+                    low, high = tonumber(low) or 0, tonumber(high) or 0;
+
+                    local known = false;
+                    for _, Bracket in pairs(Brackets) do
+                        if (Bracket[2] == low and Bracket[3] == high) then
+                            known = true;
+                            break;
+                        end
+                    end
+
+                    if (not known) then
+                        local rollerName = GL:groupMemberIdentity(GL:formatPlayerName(roller));
+                        local Bracket = SRPlus:classifyRoll(rollerName, itemID, low, high);
+
+                        if (type(Bracket) == "table") then
+                            tinsert(Brackets, Bracket);
+                            tinsert(Injected, Bracket);
+                        end
+                    end
+                end
+            end);
+        end
+
+        local Results = { pcall(original, self, message, ...) };
+
+        for _, Bracket in ipairs(Injected) do
+            for index = #Brackets, 1, -1 do
+                if (Brackets[index] == Bracket) then
+                    tremove(Brackets, index);
+                    break;
+                end
+            end
+        end
+
+        if (not Results[1]) then
+            error(Results[2], 0);
+        end
+
+        return unpack(Results, 2);
+    end;
+end
+
+--- The loot master's roll list tags SR+ rolls with their range (SR+ 30-130). The SoftRes proxy already
+--- marked these rows as reserved, so its plain SR tag makes way for ours when there is a range to show.
+---
+---@return nil
+function Hooks:hookSortedRollData()
+    wrap(GL.RollOff, "buildSortedRollData", nil, function (self, Results)
+        local Rows = Results[1];
+
+        if (not SRPlus:available()
+            or type(Rows) ~= "table"
+        ) then
+            return;
+        end
+
+        local itemID = self.CurrentRollOff and self.CurrentRollOff.itemID;
+
+        for _, Row in pairs(Rows) do
+            if (type(Row) == "table" and Row.player) then
+                local note = SRPlus:rollNoteFor(strlower(GL:disambiguateName(Row.player)), itemID);
+
+                if (note) then
+                    local Notes = {};
+                    local hasRange = strfind(note, "%d+%-%d+") ~= nil;
+                    local hadSRNote = false;
+
+                    for _, existing in ipairs(Row.rollNotes or {}) do
+                        if (GL:strStartsWith(existing, SR_NOTE_COLOR)) then
+                            hadSRNote = true;
+
+                            if (not hasRange) then
+                                tinsert(Notes, existing);
+                            end
+                        else
+                            tinsert(Notes, existing);
+                        end
+                    end
+
+                    if (hasRange or not hadSRNote) then
+                        tinsert(Notes, 1, note);
+                    end
+
+                    Row.rollNotes = Notes;
+                end
+            end
+        end
+    end);
+end
+
+--[[ SOFT RESERVE QUERIES ]]
+
+--- Dropped loot announcements, loot highlighting, tooltips, the award history's SR flag and the roll
+--- list all ask GL.SoftRes. While an SR+ night is loaded those answers include our reserves.
+---
+---@return nil
+function Hooks:hookSoftRes()
+    local SoftRes = GL.SoftRes;
+
+    for _, method in ipairs(EITHER) do
+        local original = SoftRes[method];
+
+        if (type(original) == "function"
+            and type(SRPlus[method]) == "function"
+        ) then
+            SoftRes[method] = function (self, ...)
+                local result = original(self, ...);
+
+                if (result or not SRPlus:available()) then
+                    return result;
+                end
+
+                local ok, ours = pcall(SRPlus[method], SRPlus, ...);
+                return ok and ours or result;
+            end;
+        end
+    end
+
+    for _, method in ipairs(PREFER) do
+        local original = SoftRes[method];
+
+        if (type(original) == "function"
+            and type(SRPlus[method]) == "function"
+        ) then
+            SoftRes[method] = function (self, ...)
+                if (SRPlus:available()) then
+                    local ok, ours = pcall(SRPlus[method], SRPlus, ...);
+
+                    if (ok) then
+                        return ours;
+                    end
+                end
+
+                return original(self, ...);
+            end;
+        end
+    end
+end
+
+--[[ WINDOWS ]]
+
+---@param Window table
+---@param text string
+---@return table|nil
+local function findPanelButton(Window, text)
+    if (type(Window) ~= "table" or type(Window.GetChildren) ~= "function") then
+        return;
+    end
+
+    for _, Child in ipairs({ Window:GetChildren() }) do
+        if (type(Child.GetObjectType) == "function"
+            and Child:GetObjectType() == "Button"
+            and type(Child.GetText) == "function"
+            and Child:GetText() == text
+        ) then
+            return Child;
+        end
+    end
+end
+
+---@param Window table
+---@param pixels number
+---@return nil
+local function grow(Window, pixels)
+    if (type(Window.GetHeight) == "function" and type(Window.SetHeight) == "function") then
+        Window:SetHeight(Window:GetHeight() + pixels);
+    end
+end
+
+--- The "you are master looter" popup gets an Import SR+ / Clear SR+ button next to the Softres one
+---
+---@return nil
+function Hooks:hookMasterLooterDialog()
+    local Dialog = GL:tableGet(GL, "Interface.MasterLooterDialog");
+
+    if (type(Dialog) ~= "table" or type(Dialog.draw) ~= "function") then
+        return;
+    end
+
+    wrap(Dialog, "draw", nil, function ()
+        Hooks:decorateMasterLooterDialog(Dialog);
+    end);
+end
+
+---@param Dialog table
+---@return nil
+function Hooks:decorateMasterLooterDialog(Dialog)
+    local Window = GL.Interface:get(Dialog, "Window");
+
+    if (type(Window) ~= "table"
+        or Window.srplusDecorated
+        or type(Window.AddChild) ~= "function"
+    ) then
+        return;
+    end
+
+    Window.srplusDecorated = true;
+
+    local AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
+
+    local Button = AceGUI:Create("Button");
+    Button:SetText(SRPlus:available() and L["Clear SR+"] or L["Import SR+"]);
+    Button:SetHeight(20);
+    Button:SetWidth(124);
+    Button:SetCallback("OnClick", function ()
+        if (SRPlus:available()) then
+            SRPlus:clear();
+            Button:SetText(L["Import SR+"]);
+            return;
+        end
+
+        SRPlus:draw();
+    end);
+
+    -- Right after the Softres button
+    local Before;
+    for index, Child in ipairs(Window.children or {}) do
+        local text = Child.text and type(Child.text.GetText) == "function" and Child.text:GetText() or nil;
+
+        if (text == L["Clear Softres"] or text == L["Import Softres"]) then
+            Before = Window.children[index + 1];
+            break;
+        end
+    end
+
+    Window:AddChild(Button, Before);
+    Window:SetHeight(190);
+    Window:DoLayout();
+
+    GL.Events:register("SRPlusMasterLooterImportedListener", "GL.SRPLUS_IMPORTED", function ()
+        Button:SetText(L["Clear SR+"]);
+    end);
+end
+
+--- The "what would you like to import?" window gets an SR+ button under Plus Ones
+---
+---@return nil
+function Hooks:hookImporter()
+    local Importer = GL:tableGet(GL, "Interface.Importer");
+
+    if (type(Importer) ~= "table" or type(Importer.build) ~= "function") then
+        return;
+    end
+
+    wrap(Importer, "build", nil, function (_, Results)
+        local Window = Results[1];
+        local Anchor = findPanelButton(Window, L["Plus Ones"]);
+
+        if (not Anchor or Window.srplusDecorated) then
+            return;
+        end
+
+        Window.srplusDecorated = true;
+
+        local Button = GL.Interface:dynamicPanelButton(Window, L["SR+"]);
+        Button:SetPoint("TOPLEFT", Anchor, "TOPLEFT", 0, -26);
+        Button:SetPoint("TOPRIGHT", Anchor, "TOPRIGHT", 0, 0);
+        Button:SetScript("OnClick", function ()
+            GL.Commands:call("srplus");
+        end);
+
+        grow(Window, 26);
+    end);
+end
+
+--- The bonus features window lists SR+ as its fifth trick
+---
+---@return nil
+function Hooks:hookBonusFeatures()
+    local BonusFeatures = GL:tableGet(GL, "Interface.BonusFeatures");
+
+    if (type(BonusFeatures) ~= "table" or type(BonusFeatures.build) ~= "function") then
+        return;
+    end
+
+    wrap(BonusFeatures, "build", nil, function (_, Results)
+        local Window = Results[1];
+        local Anchor = findPanelButton(Window, L["Auto Roll"]);
+
+        if (not Anchor or Window.srplusDecorated) then
+            return;
+        end
+
+        Window.srplusDecorated = true;
+
+        local Label = GL.Interface:createFontString(Window, L["5. Soft reserves that grow each week a raider misses out, from sr.plus! Click below or use |c00A79EFF/gl sr+"]);
+        Label:SetPoint("TOPLEFT", Anchor, "BOTTOMLEFT", 0, -18);
+        Label:SetPoint("TOPRIGHT", Anchor, "BOTTOMRIGHT");
+
+        local Button = GL.Interface:dynamicPanelButton(Window, L["SR+"]);
+        Button:SetPoint("TOPLEFT", Label, "BOTTOMLEFT", 0, -10);
+        Button:SetPoint("TOPRIGHT", Label, "BOTTOMRIGHT", 0, 0);
+        Button:SetScript("OnClick", function ()
+            GL.Commands:call("srplus");
+        end);
+
+        grow(Window, 80);
+    end);
+end

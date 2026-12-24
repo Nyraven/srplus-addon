@@ -1,0 +1,39 @@
+## Interface: 120107, 120200, 16001
+## Interface-Classic: 11509
+## Interface-Camelot: 16001
+## Interface-BCC: 20506
+## Interface-Wrath: 30405
+## Interface-Titan: 38002
+## Interface-Cata: 40402
+## Interface-Mists: 50504, 50505
+## Title: SR+ for Gargul |c00967FD2@project-version@|r
+## Notes: Soft reserves with a plus, from sr.plus, inside Gargul. A plus lifts a raider's whole roll on their item.|n|cffBBBBBBBy Kyrarys|r|n|n|cff967FD2https://sr.plus|r
+## Author: Kyrarys
+## Version: @project-version@
+## Dependencies: Gargul
+## SavedVariables: SRPlusDB
+## X-Website: https://sr.plus
+## X-License: All Rights Reserved
+
+Locales/deDE.lua
+Locales/esES.lua
+Locales/frFR.lua
+Locales/itIT.lua
+Locales/koKR.lua
+Locales/ptBR.lua
+Locales/ruRU.lua
+Locales/zhCN.lua
+Locales/zhTW.lua
+
+Core/Store.lua
+Core/Comm.lua
+Core/SRPlus.lua
+
+Interface/Importer.lua
+Interface/Overview.lua
+Interface/Settings.lua
+
+Core/Hooks.lua
+Core/Bootstrap.lua
+
+Tests/RollOffSRPlus.lua

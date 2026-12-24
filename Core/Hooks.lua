@@ -27,6 +27,7 @@ local REQUIRED = {
     "RollOff.start",
     "RollOff.processRoll",
     "RollOff.buildSortedRollData",
+    "RollOff.award",
     "SoftRes.idIsReserved",
     "SoftRes.playerReserveAmountsByItemID",
     "SoftRes.tooltipLines",
@@ -117,6 +118,8 @@ function Hooks:install()
     self:hookProcessRoll();
     self:hookSortedRollData();
     self:hookRollerUI();
+    self:hookAward();
+    self:hookAwardHistory();
     self:hookSoftRes();
     self:hookMasterLooterDialog();
     self:hookImporter();
@@ -386,6 +389,80 @@ function Hooks:hookRollerUI()
                     end
                 end);
             end
+        end
+    end);
+end
+
+--[[ AWARDING ]]
+
+--- The Award button looks the winning roll type up in the bracket settings, where SR+ never lives, so an
+--- SR+ win would reach the history with an empty roll type. The bracket is rebuilt from the winner's roll.
+---
+---@return nil
+function Hooks:hookAward()
+    local RollOff = GL.RollOff;
+    local original = RollOff.award;
+
+    RollOff.award = function (self, roller, itemLink, RollBracket, ...)
+        pcall(function ()
+            if (not SRPlus:available()
+                or GL:empty(roller)
+                or (type(RollBracket) == "table" and not GL:empty(RollBracket[1]))
+            ) then
+                return;
+            end
+
+            local Current = type(self.CurrentRollOff) == "table" and self.CurrentRollOff or {};
+            local Rolls = type(Current.Rolls) == "table" and Current.Rolls or {};
+
+            -- The winner's latest roll decides; anything but an SR+ roll is left to Gargul
+            for index = #Rolls, 1, -1 do
+                local Roll = Rolls[index];
+
+                if (type(Roll) == "table"
+                    and Roll.player
+                    and GL:playerNamesMatch(GL:stripRealm(Roll.player), GL:stripRealm(roller))
+                ) then
+                    if (GL:iEquals(Roll.classification, SRPlus.identifier)) then
+                        RollBracket = SRPlus:rollBracketFor(Roll.player, Current.itemID)
+                            or { SRPlus.identifier, Roll.min, Roll.max, 2, false, false, };
+                    end
+
+                    return;
+                end
+            end
+        end);
+
+        return original(self, roller, itemLink, RollBracket, ...);
+    end;
+end
+
+--- Every award made while an SR+ night is loaded carries that night's id, so the export knows which
+--- awards belong to it even after a later import
+---
+---@return nil
+function Hooks:hookAwardHistory()
+    GL.Events:register("SRPlusItemAwardedListener", "GL.ITEM_AWARDED", function (_, AwardEntry)
+        if (type(AwardEntry) ~= "table"
+            or not GL:empty(AwardEntry.srplusID)
+            or not SRPlus:available()
+        ) then
+            return;
+        end
+
+        local id = GL.DB:get("SRPlus.MetaData.id");
+        if (GL:empty(id)) then
+            return;
+        end
+
+        AwardEntry.srplusID = id;
+
+        local checksum = AwardEntry.checksum;
+        if (type(checksum) == "string"
+            and not strfind(checksum, ".", 1, true)
+            and GL.DB:get("AwardHistory." .. checksum)
+        ) then
+            GL.DB:set("AwardHistory." .. checksum .. ".srplusID", id);
         end
     end);
 end

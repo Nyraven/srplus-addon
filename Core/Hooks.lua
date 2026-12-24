@@ -450,7 +450,7 @@ function Hooks:hookAwardHistory()
             return;
         end
 
-        local id = GL.DB:get("SRPlus.MetaData.id");
+        local id = GL.SRPlusStore:get("SRPlus.MetaData.id");
         if (GL:empty(id)) then
             return;
         end

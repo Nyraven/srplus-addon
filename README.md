@@ -35,6 +35,11 @@ so rename it to `SRPlus` before moving it in.
 
 Settings live under Gargul's settings, section SR+.
 
+## Help
+
+Install trouble, bug reports and feature requests go to the [sr.plus Discord](https://discord.gg/2JuzFEdeAU).
+The addon is also on [CurseForge](https://www.curseforge.com/wow/addons/soft-reserve-plus).
+
 ## How it attaches
 
 Gargul exposes itself as the `Gargul` global for integrations. This addon stores its data in its own

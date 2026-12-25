@@ -12,7 +12,7 @@ loot announces who reserved it, tooltips show reserves, and the night exports ba
 This addon does nothing on its own. It needs [Gargul](https://www.curseforge.com/wow/addons/gargul)
 installed and enabled on the same character.
 
-1. Download the latest `SRPlus-<version>.zip` from the [Releases](https://github.com/Nyraven/srplus-addon/releases) page.
+1. Download the latest `SRPlus-<version>-forever.zip` (or the `-classic` one for Era) from the [Releases](https://github.com/Nyraven/srplus-addon/releases) page.
 2. Unzip it. You get one folder named `SRPlus`.
 3. Move that folder into your game's `Interface\AddOns` folder, right next to the `Gargul` folder.
    On a default install that is `C:\Program Files (x86)\World of Warcraft\<flavor>\Interface\AddOns`,

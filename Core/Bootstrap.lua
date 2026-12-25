@@ -19,7 +19,7 @@ Frame:SetScript("OnEvent", function (self, event, loadedAddon)
     if (type(GL) ~= "table"
         or not GL._initialized
     ) then
-        print("|c00BE3333SR+ for Gargul|r: Gargul didn't finish loading, SR+ stays off this session");
+        print("|c00BE3333SR+|r: Gargul didn't finish loading, SR+ stays off this session");
         return;
     end
 

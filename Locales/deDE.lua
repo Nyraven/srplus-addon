@@ -1,4 +1,4 @@
--- SR+ for Gargul: deDE strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: deDE strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "deDE") then return; end
 local L = Gargul_L;
 

@@ -108,7 +108,7 @@ function Hooks:install()
     end
 
     if (not GL:empty(Missing)) then
-        GL:warning(("SR+ for Gargul can't attach to this version of Gargul (missing %s). Update both addons."):format(table.concat(Missing, ", ")));
+        GL:warning(("SR+ can't attach to this version of Gargul (missing %s). Update both addons."):format(table.concat(Missing, ", ")));
         return false;
     end
 

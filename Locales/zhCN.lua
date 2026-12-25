@@ -1,4 +1,4 @@
--- SR+ for Gargul: zhCN strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: zhCN strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "zhCN") then return; end
 local L = Gargul_L;
 

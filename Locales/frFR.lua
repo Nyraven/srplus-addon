@@ -1,4 +1,4 @@
--- SR+ for Gargul: frFR strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: frFR strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "frFR") then return; end
 local L = Gargul_L;
 

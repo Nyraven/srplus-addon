@@ -5,7 +5,7 @@ local L = Gargul_L;
 --- RollOff E2E: SR+ reserves. A plus holder's MS button becomes an SR+ button with a lifted range,
 --- a plain reserve keeps MS, hard reserves show on tooltips and the night export lists the awards.
 --- Imports a generated sr.plus seed built from items in your bags, then rolls and awards through the real UI.
---- Run with: /run Gargul.Tests.E2E.RollOffSRPlus:start()  (ships with SR+ for Gargul)
+--- Run with: /run Gargul.Tests.E2E.RollOffSRPlus:start()  (ships with SR+)
 --- Stop with: /run Gargul.Tests.E2E.RollOffSRPlus:stop()
 
 if (not (GL.Tests and GL.Tests.E2E and GL.Tests.E2E.RollOffBase)) then

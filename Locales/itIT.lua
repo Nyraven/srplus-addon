@@ -1,4 +1,4 @@
--- SR+ for Gargul: itIT strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: itIT strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "itIT") then return; end
 local L = Gargul_L;
 

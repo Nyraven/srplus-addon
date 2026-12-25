@@ -1,4 +1,4 @@
--- SR+ for Gargul: esES strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: esES strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "esES" and GetLocale() ~= "esMX") then return; end
 local L = Gargul_L;
 

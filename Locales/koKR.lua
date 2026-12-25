@@ -1,4 +1,4 @@
--- SR+ for Gargul: koKR strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: koKR strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "koKR") then return; end
 local L = Gargul_L;
 

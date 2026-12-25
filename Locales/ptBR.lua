@@ -1,4 +1,4 @@
--- SR+ for Gargul: ptBR strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: ptBR strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "ptBR") then return; end
 local L = Gargul_L;
 

@@ -1,4 +1,4 @@
-# SR+ for Gargul
+# SR+
 
 Soft reserves with a plus, from [sr.plus](https://sr.plus), inside Gargul.
 
@@ -12,13 +12,13 @@ loot announces who reserved it, tooltips show reserves, and the night exports ba
 This addon does nothing on its own. It needs [Gargul](https://www.curseforge.com/wow/addons/gargul)
 installed and enabled on the same character.
 
-1. Download the latest `SRPlus-<version>.zip` from the [Releases](https://github.com/Nyraven/srplus-gargul/releases) page.
+1. Download the latest `SRPlus-<version>.zip` from the [Releases](https://github.com/Nyraven/srplus-addon/releases) page.
 2. Unzip it. You get one folder named `SRPlus`.
 3. Move that folder into your game's `Interface\AddOns` folder, right next to the `Gargul` folder.
    On a default install that is `C:\Program Files (x86)\World of Warcraft\<flavor>\Interface\AddOns`,
    where `<flavor>` is the client you raid on. The easiest way to find it is to look for the `Gargul`
    folder and put `SRPlus` beside it.
-4. If the game is open, type `/reload`. Otherwise just start it. `SR+ for Gargul` shows in the AddOns
+4. If the game is open, type `/reload`. Otherwise just start it. `SR+` shows in the AddOns
    list on the character screen, and `/gl sr+` opens the import window.
 
 The folder must be named exactly `SRPlus` and must hold `SRPlus.toc` directly inside it. If you

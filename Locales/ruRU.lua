@@ -1,4 +1,4 @@
--- SR+ for Gargul: ruRU strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: ruRU strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "ruRU") then return; end
 local L = Gargul_L;
 

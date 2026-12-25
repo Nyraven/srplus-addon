@@ -1,4 +1,4 @@
--- SR+ for Gargul: zhTW strings. Gargul_L falls back to the English key for anything missing here.
+-- SR+: zhTW strings. Gargul_L falls back to the English key for anything missing here.
 if (GetLocale() ~= "zhTW") then return; end
 local L = Gargul_L;
 

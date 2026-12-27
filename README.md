@@ -38,7 +38,7 @@ Settings live under Gargul's settings, section SR+.
 ## Help
 
 Install trouble, bug reports and feature requests go to the [sr.plus Discord](https://discord.gg/2JuzFEdeAU).
-The addon is also on [CurseForge](https://www.curseforge.com/wow/addons/soft-reserve-plus).
+The addon is also on [CurseForge](https://www.curseforge.com/wow/addons/soft-reserve-plus) and [Wago Addons](https://addons.wago.io/addons/soft-reserve-plus).
 
 ## How it attaches
 

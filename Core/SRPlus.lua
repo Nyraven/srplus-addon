@@ -81,9 +81,14 @@ function SRPlus:_init()
     end);
 
     GL.Events:register("AlertsSRPlusImported", "GL.SRPLUS_IMPORTED", function ()
-        if (not GL.Interface.Alerts:fire("GargulNotification", {
-            message = "|c00BE3333" .. L["Import successful!"] .. "|r",
-        })) then
+        -- Gargul 8 has a notification alert, Gargul 9 answers true for any alert type whether it drew one or not
+        local Alerts = GL.Interface.Alerts;
+        local shown = type(Alerts) == "table"
+            and type(Alerts.Types) == "table"
+            and Alerts.Types.GargulNotification
+            and Alerts:fire("GargulNotification", { message = "|c00BE3333" .. L["Import successful!"] .. "|r", });
+
+        if (not shown) then
             GL:success(L["SR+ reserves imported successfully"]);
         end
     end);
@@ -1069,7 +1074,7 @@ end
 ---@param message string
 ---@return nil
 function SRPlus:setImportStatus(message)
-    local StatusMessage = GL.Interface:get("SRPlus.Importer", "Label.StatusMessage");
+    local StatusMessage = GL.SRPlusUI:get("SRPlus.Importer", "Label.StatusMessage");
 
     if (StatusMessage) then
         StatusMessage:SetText(message);

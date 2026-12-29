@@ -3,13 +3,10 @@ local L = Gargul_L;
 ---@type GL
 local GL = _G.Gargul;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-GL.ScrollingTable = GL.ScrollingTable or LibStub("ScrollingTable");
-
-local AceGUI = GL.AceGUI;
+local AceGUI = LibStub("AceGUI-3.0");
 local Constants = GL.Data.Constants; ---@type Data
 local DB = GL.SRPlusStore; ---@type SRPlusStore
-local ScrollingTable = GL.ScrollingTable;
+local ScrollingTable = LibStub("ScrollingTable");
 local SRPlus = GL.SRPlus; ---@type SRPlus
 
 GL:tableSet(GL, "Interface.SRPlus.Overview", {
@@ -33,7 +30,7 @@ function Overview:draw()
     self.isVisible = true;
 
     local Window = AceGUI:Create("Frame");
-    GL.Interface:AceGUIDefaults(self, Window, "SRPlusOverview", 600, 470);
+    GL.SRPlusUI:AceGUIDefaults(self, Window, "SRPlusOverview", 600, 470);
     Window:EnableResize(false);
 
     Window:SetStatusText((L["Imported on |c00A79EFF%s at |c00A79EFF%s"]):format(
@@ -45,18 +42,13 @@ function Overview:draw()
     _G.GARGUL_SRPLUS_OVERVIEW_WINDOW = Window.frame;
     tinsert(UISpecialFrames, "GARGUL_SRPLUS_OVERVIEW_WINDOW");
 
-    local ShareButton = GL.Interface:createShareButton(Window, {
-        onClick = function () GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure you want to broadcast your SR+ data to everyone in your party/raid?"],
-            OnYes = function ()
-                SRPlus:broadcast();
-            end,
-        }); end,
+    local ShareButton = GL.SRPlusUI:createShareButton(Window, {
+        onClick = function () GL.SRPlusUI:confirm(L["Are you sure you want to broadcast your SR+ data to everyone in your party/raid?"], function () SRPlus:broadcast(); end); end,
         tooltip = L["Broadcast"],
         disabledTooltip = L["You need to be the master looter or have an assist / lead role!"],
         position = "TOPRIGHT",
     });
-    GL.Interface:set(self, "ShareButton", ShareButton);
+    GL.SRPlusUI:set(self, "ShareButton", ShareButton);
 
     if (not SRPlus:userIsAllowedToBroadcast()) then
         ShareButton:Disable();
@@ -86,7 +78,7 @@ function Overview:draw()
     local HardReservesLabel = AceGUI:Create("InteractiveLabel");
     HardReservesLabel:SetText("         " .. L["No items are hard-reserved"]);
     HardReservesLabel:SetFontObject(_G.GameFontNormalSmall);
-    GL.Interface:set(self, "HardReserves", HardReservesLabel);
+    GL.SRPlusUI:set(self, "HardReserves", HardReservesLabel);
     HardReserveFrame:AddChild(HardReservesLabel);
 
     local ColumnSpacer = AceGUI:Create("SimpleGroup");
@@ -100,7 +92,7 @@ function Overview:draw()
     SecondColumn:SetLayout("FILL");
     SecondColumn:SetWidth(300);
     SecondColumn:SetHeight(350);
-    GL.Interface:set(self, "SecondColumn", SecondColumn);
+    GL.SRPlusUI:set(self, "SecondColumn", SecondColumn);
     Window:AddChild(SecondColumn);
 
     -- Keeps the second column at a fixed size
@@ -144,8 +136,8 @@ function Overview:draw()
         Details:AddChild(ItemLabel);
         ItemLabel:SetText(" \n ");
 
-        GL.Interface:set(self, "Item" .. index, ItemIcon);
-        GL.Interface:set(self, "Item" .. index, ItemLabel);
+        GL.SRPlusUI:set(self, "Item" .. index, ItemIcon);
+        GL.SRPlusUI:set(self, "Item" .. index, ItemLabel);
     end
 
     --[[ BUTTONS ]]
@@ -183,14 +175,11 @@ function Overview:draw()
     ClearDataButton:SetText(L["Clear"]);
     ClearDataButton:SetWidth(100);
     ClearDataButton:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure you want to clear all existing SR+ data?"],
-            OnYes = function ()
-                self:close();
-                SRPlus:clear();
-                SRPlus:draw();
-            end,
-        });
+        GL.SRPlusUI:confirm(L["Are you sure you want to clear all existing SR+ data?"], function ()
+            self:close();
+            SRPlus:clear();
+            SRPlus:draw();
+        end);
     end);
     ButtonFrame:AddChild(ClearDataButton);
 
@@ -204,8 +193,8 @@ function Overview:draw()
 
     self:drawCharacterTable(FirstColumn.frame);
 
-    GL.Interface:set(self, "Title", Title);
-    GL.Interface:set(self, "Note", Note);
+    GL.SRPlusUI:set(self, "Title", Title);
+    GL.SRPlusUI:set(self, "Note", Note);
 
     if (not GL:empty(SRPlus.MaterializedData.HardReserveDetailsByID)) then
         HardReservesLabel:SetText("     " .. L["Click here to see hard-reserve info"]);
@@ -219,7 +208,7 @@ end
 ---
 ---@return nil
 function Overview:updateShareButton()
-    local ShareButton = GL.Interface:get(self, "Frame.ShareButton");
+    local ShareButton = GL.SRPlusUI:get(self, "Frame.ShareButton");
 
     GL:after(1.5, nil, function ()
         if (not ShareButton) then
@@ -245,8 +234,8 @@ function Overview:refreshDetailsFrame()
         return;
     end
 
-    local Title = GL.Interface:get(self, "Label.Title");
-    local Note = GL.Interface:get(self, "Label.Note");
+    local Title = GL.SRPlusUI:get(self, "Label.Title");
+    local Note = GL.SRPlusUI:get(self, "Label.Note");
 
     local Details = SRPlus:getDetailsForPlayer(GL:stripRealm(self.selectedCharacter));
     local class = GL:tableGet(Details, "class", SRPlus:getPlayerClass(self.selectedCharacter));
@@ -279,8 +268,8 @@ function Overview:refreshDetailsFrame()
             return;
         end
 
-        local ItemIcon = GL.Interface:get(self, "Icon.Item" .. index);
-        local ItemLabel = GL.Interface:get(self, "Label.Item" .. index);
+        local ItemIcon = GL.SRPlusUI:get(self, "Icon.Item" .. index);
+        local ItemLabel = GL.SRPlusUI:get(self, "Label.Item" .. index);
 
         if (ItemIcon) then
             ItemIcon:SetImage(Item.icon);
@@ -321,8 +310,8 @@ end
 ---
 ---@return nil
 function Overview:clearDetailsFrame()
-    local Title = GL.Interface:get(self, "Label.Title");
-    local Note = GL.Interface:get(self, "Label.Note");
+    local Title = GL.SRPlusUI:get(self, "Label.Title");
+    local Note = GL.SRPlusUI:get(self, "Label.Note");
 
     if (Title) then
         Title:SetColor(1, 1, 1);
@@ -335,8 +324,8 @@ function Overview:clearDetailsFrame()
     end
 
     for index = 1, SRPlus.maxNumberOfReservedItems do
-        local ItemIcon = GL.Interface:get(self, "Icon.Item" .. index);
-        local ItemLabel = GL.Interface:get(self, "Label.Item" .. index);
+        local ItemIcon = GL.SRPlusUI:get(self, "Icon.Item" .. index);
+        local ItemLabel = GL.SRPlusUI:get(self, "Label.Item" .. index);
 
         if (ItemIcon) then
             ItemIcon:SetImage("");
@@ -350,7 +339,7 @@ function Overview:clearDetailsFrame()
     end
 
     -- Only exists once the player clicked the hard reserve label
-    local HardReservesTable = GL.Interface:get(self, "Table.HardReserves");
+    local HardReservesTable = GL.SRPlusUI:get(self, "Table.HardReserves");
     if (HardReservesTable) then
         HardReservesTable:SetData({}, true);
         HardReservesTable:Hide();
@@ -360,7 +349,7 @@ end
 ---@return nil
 function Overview:showHardReserves()
     self:clearDetailsFrame();
-    self:drawHardReservesTable(GL.Interface:get(self, "Frame.SecondColumn").frame);
+    self:drawHardReservesTable(GL.SRPlusUI:get(self, "Frame.SecondColumn").frame);
 end
 
 ---@param Parent table
@@ -476,7 +465,7 @@ function Overview:drawCharacterTable(Parent)
     end
 
     Table:SetData(TableData);
-    GL.Interface:set(self, "Characters", Table);
+    GL.SRPlusUI:set(self, "Characters", Table);
 end
 
 ---@param Parent table
@@ -559,12 +548,12 @@ function Overview:drawHardReservesTable(Parent)
     end
 
     Table:SetData(TableData);
-    GL.Interface:set(self, "HardReserves", Table);
+    GL.SRPlusUI:set(self, "HardReserves", Table);
 end
 
 ---@return nil
 function Overview:close()
-    local Window = GL.Interface:get(self, "SRPlusOverview");
+    local Window = GL.SRPlusUI:get(self, "SRPlusOverview");
 
     if (not self.isVisible
         or not Window
@@ -574,15 +563,15 @@ function Overview:close()
 
     GL.Events:unregister("SRPlusShareButtonRosterUpdatedListener");
 
-    GL.Interface:release(Window);
+    GL.SRPlusUI:release(Window);
     self.isVisible = false;
 
-    local ShareButton = GL.Interface:get(self, "Frame.ShareButton");
+    local ShareButton = GL.SRPlusUI:get(self, "Frame.ShareButton");
     if (ShareButton) then
         ShareButton:Hide();
     end
 
-    local CharacterTable = GL.Interface:get(self, "Table.Characters");
+    local CharacterTable = GL.SRPlusUI:get(self, "Table.Characters");
     if (CharacterTable) then
         CharacterTable:SetData({}, true);
         CharacterTable:Hide();

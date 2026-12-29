@@ -77,7 +77,7 @@ GL.Tests.E2E.RollOffSRPlus = E2E; ---@type RollOffSRPlus
 ---@param id string
 ---@return any
 local function ml(id)
-    return GL.Interface:get(GL.MasterLooterUI, id);
+    return GL.SRPlusUI:get(GL.MasterLooterUI, id);
 end
 
 ---@return table

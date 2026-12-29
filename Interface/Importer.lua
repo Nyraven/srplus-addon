@@ -3,9 +3,7 @@ local L = Gargul_L;
 ---@type GL
 local GL = _G.Gargul;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-
-local AceGUI = GL.AceGUI;
+local AceGUI = LibStub("AceGUI-3.0");
 
 GL:tableSet(GL, "Interface.SRPlus.Importer", {
     isVisible = false,
@@ -39,9 +37,9 @@ function Importer:draw()
     Window:SetCallback("OnClose", function ()
         self:close();
     end);
-    GL.Interface:set(self, "Window", Window);
+    GL.SRPlusUI:set(self, "Window", Window);
 
-    Window:SetPoint(GL.Interface:getPosition("SRPlusImport"));
+    Window:SetPoint(GL.SRPlusUI:getPosition("SRPlusImport"));
 
     -- Make sure the window can be closed by pressing the escape button
     _G.GARGUL_SRPLUS_IMPORTER_WINDOW = Window.frame;
@@ -78,7 +76,7 @@ function Importer:draw()
     StatusMessageLabel:SetFullWidth(true);
     StatusMessageLabel:SetColor(1, 0, 0);
     StatusMessageFrame:AddChild(StatusMessageLabel);
-    GL.Interface:set(self, "StatusMessage", StatusMessageLabel);
+    GL.SRPlusUI:set(self, "StatusMessage", StatusMessageLabel);
 
     local ImportButton = AceGUI:Create("Button");
     ImportButton:SetText(L["Import"]);
@@ -93,7 +91,7 @@ end
 ---
 ---@return nil
 function Importer:close()
-    local Window = GL.Interface:get(self, "Window");
+    local Window = GL.SRPlusUI:get(self, "Window");
 
     if (not self.isVisible
         or not Window
@@ -101,8 +99,8 @@ function Importer:close()
         return;
     end
 
-    GL.Interface:storePosition(Window, "SRPlusImport");
+    GL.SRPlusUI:storePosition(Window, "SRPlusImport");
 
-    GL.Interface:release(Window);
+    GL.SRPlusUI:release(Window);
     self.isVisible = false;
 end

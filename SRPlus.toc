@@ -28,7 +28,12 @@ Locales/ruRU.lua
 Locales/zhCN.lua
 Locales/zhTW.lua
 
+# Gargul 9 dropped these two libraries, so SR+ brings its own copies
+Libs/AceGUI-3.0/AceGUI-3.0.xml
+Libs/lib-st/lib-st.xml
+
 Core/Store.lua
+Core/UI.lua
 Core/Comm.lua
 Core/SRPlus.lua
 

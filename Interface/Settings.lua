@@ -2,7 +2,12 @@
 local GL = _G.Gargul;
 local L = Gargul_L;
 
-local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
+-- Gargul 8 only: its settings window drew sections through this overview. Gargul 9 has page
+-- definitions instead, which Hooks:injectSettings adds, so this file steps aside there.
+local Overview = GL:tableGet(GL, "Interface.Settings.Overview");
+if (type(Overview) ~= "table") then
+    return;
+end
 
 ---@class SRPlusSettings
 GL.Interface.Settings.SRPlus = {

@@ -31,7 +31,6 @@ local REQUIRED = {
     "RollOff.award",
     "SoftRes.idIsReserved",
     "SoftRes.playerReserveAmountsByItemID",
-    "SoftRes.tooltipLines",
     "Commands.call",
 };
 
@@ -114,6 +113,7 @@ function Hooks:install()
 
     self:injectSettings();
     self:injectCommands();
+    self:registerTooltip();
     self:hookRollStartPayload();
     self:hookRollStart();
     self:hookStartAnnouncement();
@@ -144,6 +144,11 @@ function Hooks:injectSettings()
         hideInfoOfPeopleNotInGroup = true,
     };
 
+    if (self:injectSettingsPage()) then
+        return;
+    end
+
+    -- Gargul 8: a section in the old settings overview, drawn by Interface/Settings.lua
     local Sections = GL:tableGet(GL, "Interface.Settings.Overview.Sections");
     if (type(Sections) ~= "table") then
         return;
@@ -179,6 +184,143 @@ function Hooks:injectCommands()
     if (type(Commands.Dictionary) == "table") then
         Commands.Dictionary.srplus = function () SRPlus:draw(); end;
     end
+end
+
+--- Gargul 9 settings are page definitions in a sidebar. SR+ becomes a page under reserves
+---
+---@return boolean handled False on Gargul 8, which has no page definitions
+function Hooks:injectSettingsPage()
+    local SettingsWindow = GL:tableGet(GL, "Interface.SettingsWindow");
+    local Sections = SettingsWindow and SettingsWindow.Sections;
+
+    if (type(Sections) ~= "table") then
+        return false;
+    end
+
+    local Page = {
+        id = "srplus",
+        title = L["SR+"],
+        description = L["Reserve on sr.plus and type |c00A79EFF/gl sr+|r in-game to get started. A plus lifts a raider's whole roll on their item, 1-100 becomes 30-130, and Gargul handles the range for them."],
+        keywords = "sr+ srplus sr.plus plus soft reserve",
+        Actions = {
+            {
+                text = L["SR+"],
+                onClick = function ()
+                    GL.Settings:close();
+                    GL.Commands:call("srplus");
+                end,
+            },
+        },
+        Groups = {
+            {
+                title = L["SR+"],
+                Settings = {
+                    {
+                        id = "SRPlus.enableTooltips",
+                        type = "checkbox",
+                        label = L["Show SR+ data on tooltips"],
+                    },
+                    {
+                        id = "SRPlus.hideInfoOfPeopleNotInGroup",
+                        type = "checkbox",
+                        label = L["Show players in group only"],
+                        description = L["When in a group you only see players who are there with you on item tooltips and dropped loot announcements"],
+                    },
+                    {
+                        id = "SRPlus.enableWhisperCommand",
+                        type = "checkbox",
+                        label = L["Whisper command"],
+                        description = (L["Players can whisper '%s' to you to double-check their reserves and roll ranges"]):format(
+                            ("|cff%s!sr+|r"):format(GL:classHexColor("rogue"))
+                        ),
+                        keywords = "!sr+ !srplus",
+                    },
+                    {
+                        id = "SRPlus.fixPlayerNames",
+                        type = "checkbox",
+                        label = L["Fix character names"],
+                        description = L["Players tend to misspell their character names when reserving. Gargul will attempt to fix those when importing SR+ reserves"],
+                    },
+                },
+            },
+        },
+    };
+
+    local Home;
+    for _, Section in ipairs(Sections) do
+        for _, Existing in ipairs(Section.Pages or {}) do
+            if (Existing.id == Page.id) then
+                return true;
+            end
+        end
+
+        if (Section.id == "reserves") then
+            Home = Section;
+        end
+    end
+
+    Home = Home or Sections[#Sections];
+    if (not Home) then
+        return false;
+    end
+
+    Home.Pages = Home.Pages or {};
+    local afterIndex = #Home.Pages;
+    for index, Existing in ipairs(Home.Pages) do
+        if (Existing.id == "softRes") then
+            afterIndex = index;
+        end
+    end
+    tinsert(Home.Pages, afterIndex + 1, Page);
+
+    if (type(SettingsWindow.SectionRoutes) == "table") then
+        SettingsWindow.SectionRoutes.SRPlus = Page.id;
+    end
+
+    return true;
+end
+
+--- Gargul 9 builds item tooltips from registered providers. On Gargul 8 the SoftRes.tooltipLines
+--- override in hookSoftRes does the same job
+---
+---@return nil
+function Hooks:registerTooltip()
+    local ItemTooltip = GL.ItemTooltip;
+
+    if (type(ItemTooltip) ~= "table" or type(ItemTooltip.register) ~= "function") then
+        return;
+    end
+
+    ItemTooltip:register("SRPlus", 190, function (Tooltip, itemLink)
+        if (not SRPlus:available()
+            or not GL.Settings:get("SRPlus.enableTooltips", true)
+        ) then
+            return;
+        end
+
+        local itemID = GL:getItemIDFromLink(itemLink);
+
+        if (SRPlus:IDIsHardReserved(itemID)) then
+            local Section = Tooltip:section(L["This item is hard-reserved"], { style = "danger", keepEmpty = true, });
+            local note = SRPlus:getHardReserveNoteByID(itemID);
+
+            if (note) then
+                Section:text((L["Note: %s"]):format(note), "note");
+            end
+
+            return;
+        end
+
+        local Entries = SRPlus:playerReserveAmountsByItemID(itemID, nil, true);
+        if (GL:empty(Entries)) then
+            return;
+        end
+
+        local Section = Tooltip:section(L["Reserved by"], { detail = "SR+", });
+        for _, entry in ipairs(Entries) do
+            Section:text(entry);
+        end
+    end);
 end
 
 --[[ ROLL OFFS ]]
@@ -367,11 +509,22 @@ function Hooks:hookRollerUI()
         for index, Button in ipairs(self.RollButtons) do
             local Bracket = SupportedRolls[index];
 
+            -- Gargul 9 buttons are widgets with getText and tooltip, Gargul 8 buttons are plain frames
+            local text = type(Button.getText) == "function" and Button:getText()
+                or type(Button.GetText) == "function" and Button:GetText()
+                or nil;
+
             if (type(Bracket) == "table"
                 and Bracket[1] == SRPlus.identifier
-                and Button:GetText() == SRPlus.identifier
+                and text == SRPlus.identifier
             ) then
                 local low, high = math.floor(tonumber(Bracket[2]) or 0), math.floor(tonumber(Bracket[3]) or 0);
+
+                if (type(Button.tooltip) == "function") then
+                    Button:tooltip({ (L["%s Roll: %s-%s"]):format(SRPlus.identifier, low, high), L["Your plus on this item lifts your whole roll"], });
+                    return;
+                end
+
                 local existingOnEnter, existingOnLeave = Button:GetScript("OnEnter"), Button:GetScript("OnLeave");
 
                 Button:SetScript("OnEnter", function ()
@@ -619,13 +772,62 @@ local function grow(Window, pixels)
     end
 end
 
---- The "you are master looter" popup gets an Import SR+ / Clear SR+ button next to the Softres one
+--- Gargul 9 windows: a Body stack that takes UI widgets
+---
+---@param Window table
+---@return boolean
+local function isNewWindow(Window)
+    return type(Window) == "table"
+        and type(Window.Body) == "table"
+        and type(GL.UI) == "table"
+        and type(GL.UI.Button) == "function";
+end
+
+--- The "you are master looter" popup gets an Import SR+ / Clear SR+ button
 ---
 ---@return nil
 function Hooks:hookMasterLooterDialog()
     local Dialog = GL:tableGet(GL, "Interface.MasterLooterDialog");
 
-    if (type(Dialog) ~= "table" or type(Dialog.draw) ~= "function") then
+    if (type(Dialog) ~= "table") then
+        return;
+    end
+
+    -- Gargul 9 builds the window once
+    if (type(Dialog.window) == "function") then
+        wrap(Dialog, "window", nil, function (_, Results)
+            local Window = Results[1];
+
+            if (not isNewWindow(Window) or Window.srplusDecorated) then
+                return;
+            end
+
+            Window.srplusDecorated = true;
+
+            local Button = GL.UI.Button(Window.Body):text(SRPlus:available() and L["Clear SR+"] or L["Import SR+"]);
+            Button:onClick(function ()
+                if (SRPlus:available()) then
+                    SRPlus:clear();
+                    Button:text(L["Import SR+"]);
+                    return;
+                end
+
+                SRPlus:draw();
+            end);
+
+            GL.Events:register("SRPlusMasterLooterImportedListener", "GL.SRPLUS_IMPORTED", function ()
+                Button:text(L["Clear SR+"]);
+            end);
+            GL.Events:register("SRPlusMasterLooterClearedListener", "GL.SRPLUS_CLEARED", function ()
+                Button:text(L["Import SR+"]);
+            end);
+        end);
+
+        return;
+    end
+
+    -- Gargul 8 draws it fresh every time
+    if (type(Dialog.draw) ~= "function") then
         return;
     end
 
@@ -634,10 +836,12 @@ function Hooks:hookMasterLooterDialog()
     end);
 end
 
+--- Gargul 8: the button goes right after the Softres one in the AceGUI window
+---
 ---@param Dialog table
 ---@return nil
 function Hooks:decorateMasterLooterDialog(Dialog)
-    local Window = GL.Interface:get(Dialog, "Window");
+    local Window = GL.SRPlusUI:get(Dialog, "Window");
 
     if (type(Window) ~= "table"
         or Window.srplusDecorated
@@ -648,7 +852,7 @@ function Hooks:decorateMasterLooterDialog(Dialog)
 
     Window.srplusDecorated = true;
 
-    local AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
+    local AceGUI = LibStub("AceGUI-3.0");
 
     local Button = AceGUI:Create("Button");
     Button:SetText(SRPlus:available() and L["Clear SR+"] or L["Import SR+"]);
@@ -664,7 +868,6 @@ function Hooks:decorateMasterLooterDialog(Dialog)
         SRPlus:draw();
     end);
 
-    -- Right after the Softres button
     local Before;
     for index, Child in ipairs(Window.children or {}) do
         local text = Child.text and type(Child.text.GetText) == "function" and Child.text:GetText() or nil;
@@ -696,9 +899,26 @@ function Hooks:hookImporter()
 
     wrap(Importer, "build", nil, function (_, Results)
         local Window = Results[1];
-        local Anchor = findPanelButton(Window, L["Plus Ones"]);
 
-        if (not Anchor or Window.srplusDecorated) then
+        if (type(Window) ~= "table" or Window.srplusDecorated) then
+            return;
+        end
+
+        -- Gargul 9
+        if (isNewWindow(Window)) then
+            Window.srplusDecorated = true;
+
+            GL.UI.Button(Window.Body):text(L["SR+"]):onClick(function ()
+                Importer:close();
+                GL.Commands:call("srplus");
+            end);
+
+            return;
+        end
+
+        -- Gargul 8
+        local Anchor = findPanelButton(Window, L["Plus Ones"]);
+        if (not Anchor or type(GL.Interface.dynamicPanelButton) ~= "function") then
             return;
         end
 
@@ -715,7 +935,7 @@ function Hooks:hookImporter()
     end);
 end
 
---- The bonus features window lists SR+ as its fifth trick
+--- The bonus features window mentions SR+ at the bottom
 ---
 ---@return nil
 function Hooks:hookBonusFeatures()
@@ -727,9 +947,33 @@ function Hooks:hookBonusFeatures()
 
     wrap(BonusFeatures, "build", nil, function (_, Results)
         local Window = Results[1];
-        local Anchor = findPanelButton(Window, L["Auto Roll"]);
 
-        if (not Anchor or Window.srplusDecorated) then
+        if (type(Window) ~= "table" or Window.srplusDecorated) then
+            return;
+        end
+
+        -- Gargul 9
+        if (isNewWindow(Window)) then
+            Window.srplusDecorated = true;
+
+            if (type(GL.UI.Text) == "function") then
+                GL.UI.Text(Window.Body):text(L["Soft reserves that grow each week a raider misses out, from sr.plus"]):color("muted"):fitHeight();
+            end
+
+            GL.UI.Button(Window.Body):text(L["SR+"]):onClick(function ()
+                BonusFeatures:close();
+                GL.Commands:call("srplus");
+            end);
+
+            return;
+        end
+
+        -- Gargul 8
+        local Anchor = findPanelButton(Window, L["Auto Roll"]);
+        if (not Anchor
+            or type(GL.Interface.createFontString) ~= "function"
+            or type(GL.Interface.dynamicPanelButton) ~= "function"
+        ) then
             return;
         end
 

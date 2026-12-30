@@ -233,3 +233,24 @@ function UI:confirm(question, callback)
         OnConfirm = callback,
     });
 end
+
+--- A class color as r, g, b (0-1), from Gargul's hex table, grey for an unknown class
+---
+---@param class string|nil
+---@return table { r, g, b }
+function UI:classRGB(class)
+    local hex = GL:classHexColor(class, GL.Data.Constants.disabledTextColor) or "FFFFFF";
+    local r, g, b = hex:match("^(%x%x)(%x%x)(%x%x)$");
+
+    return { (tonumber(r, 16) or 255) / 255, (tonumber(g, 16) or 255) / 255, (tonumber(b, 16) or 255) / 255, };
+end
+
+--- The same as a lib-st cell color
+---
+---@param class string|nil
+---@return table { r, g, b, a }
+function UI:classRGBA(class)
+    local Color = self:classRGB(class);
+
+    return { r = Color[1], g = Color[2], b = Color[3], a = 1, };
+end

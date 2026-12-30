@@ -241,7 +241,7 @@ function Overview:refreshDetailsFrame()
     local class = GL:tableGet(Details, "class", SRPlus:getPlayerClass(self.selectedCharacter));
 
     Title:SetText(GL:capitalize(self.selectedCharacter));
-    Title:SetColor(unpack(GL:classRGBColor(class)));
+    Title:SetColor(unpack(GL.SRPlusUI:classRGB(class)));
 
     if (GL:empty(Details)) then
         Note:SetText(L["This player did not reserve anything!"]);
@@ -362,7 +362,7 @@ function Overview:drawCharacterTable(Parent)
             align = "LEFT",
             color = { r = .5, g = .5, b = 1, a = 1, },
             colorargs = nil,
-            defaultsort = Constants.ScrollingTable.ascending,
+            defaultsort = ScrollingTable.SORT_ASC,
         },
         {
             name = L["SR"],
@@ -370,7 +370,7 @@ function Overview:drawCharacterTable(Parent)
             align = "LEFT",
             color = { r = .5, g = .5, b = 1, a = 1, },
             colorargs = nil,
-            sort = Constants.ScrollingTable.ascending,
+            sort = ScrollingTable.SORT_ASC,
             sortnext = 1,
         },
         {
@@ -450,7 +450,7 @@ function Overview:drawCharacterTable(Parent)
             cols = {
                 {
                     value = GL:capitalize(playerName),
-                    color = GL:classRGBAColor(Entry.class),
+                    color = GL.SRPlusUI:classRGBA(Entry.class),
                 },
                 {
                     value = numberOfReservedItems,
@@ -458,7 +458,7 @@ function Overview:drawCharacterTable(Parent)
                 },
                 {
                     value = numberOfPlusItems > 0 and numberOfPlusItems or "",
-                    color = GL:classRGBAColor(Entry.class),
+                    color = GL.SRPlusUI:classRGBA(Entry.class),
                 },
             },
         });

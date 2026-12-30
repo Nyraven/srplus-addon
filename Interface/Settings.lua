@@ -45,13 +45,13 @@ function SRPlus:draw(Parent)
 
     Overview:drawCheckboxes(Checkboxes, Parent);
 
-    local HorizontalSpacer = GL.AceGUI:Create("SimpleGroup");
+    local HorizontalSpacer = LibStub("AceGUI-3.0"):Create("SimpleGroup");
     HorizontalSpacer:SetLayout("FILL");
     HorizontalSpacer:SetFullWidth(true);
     HorizontalSpacer:SetHeight(20);
     Parent:AddChild(HorizontalSpacer);
 
-    local OpenSRPlus = GL.AceGUI:Create("Button");
+    local OpenSRPlus = LibStub("AceGUI-3.0"):Create("Button");
     OpenSRPlus:SetText(L["SR+"]);
     OpenSRPlus:SetCallback("OnClick", function ()
         GL.Settings:close();

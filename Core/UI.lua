@@ -112,7 +112,7 @@ end
 ---@param default? table
 ---@return ...
 function UI:getPosition(identifier, default)
-    local key = ("UI.%s.Position"):format(identifier);
+    local key = ("SRPlus.UI.%s.Position"):format(identifier);
 
     if (default ~= nil and not DB:get(key .. ".point")) then
         return unpack(default);
@@ -139,7 +139,7 @@ function UI:storePosition(Item, identifier)
         return false;
     end
 
-    local key = ("UI.%s.Position"):format(identifier);
+    local key = ("SRPlus.UI.%s.Position"):format(identifier);
     DB:set(key .. ".point", point);
     DB:set(key .. ".relativePoint", relativePoint);
     DB:set(key .. ".offsetX", offsetX);

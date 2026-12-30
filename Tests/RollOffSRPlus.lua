@@ -74,10 +74,46 @@ local E2E = {
 setmetatable(E2E, { __index = RollOffBase });
 GL.Tests.E2E.RollOffSRPlus = E2E; ---@type RollOffSRPlus
 
+--- Gargul 9 keeps its master looter widgets as fields, Gargul 8 kept them in a registry
+local FIELDS = {
+    Window = "Window",
+    ["Button.Start"] = "StartButton",
+    ["EditBox.Duration"] = "Duration",
+    ["Table.Players"] = "RollList",
+};
+
 ---@param id string
 ---@return any
 local function ml(id)
-    return GL.SRPlusUI:get(GL.MasterLooterUI, id);
+    local ML = GL.MasterLooterUI;
+    local field = FIELDS[id];
+
+    if (field and ML[field] ~= nil) then
+        return ML[field];
+    end
+
+    return GL.SRPlusUI:get(ML, id);
+end
+
+---@param Widget table
+---@return boolean
+local function isDisabled(Widget)
+    if (Widget.disabled) then
+        return true;
+    end
+
+    return type(Widget.IsEnabled) == "function" and not Widget:IsEnabled();
+end
+
+--- Rows of the roll list, whichever widget draws it
+---@param List table|nil
+---@return table
+local function listRows(List)
+    if (type(List) ~= "table") then
+        return {};
+    end
+
+    return List.Items or List.data or {};
 end
 
 ---@return table
@@ -127,7 +163,9 @@ end
 --- Forget the previous roll so the next one doesn't trigger the "not awarded" reminder
 ---@return nil
 function E2E:resetRoll()
-    GL.Dialog:hide("NEW_ROLL_WITHOUT_AWARDING_PREVIOUS");
+    if (GL.Dialog and type(GL.Dialog.hide) == "function") then
+        GL.Dialog:hide("NEW_ROLL_WITHOUT_AWARDING_PREVIOUS");
+    end
 
     if (GL.RollOff.inProgress) then
         GL.RollOff:stop();
@@ -279,10 +317,17 @@ end
 function E2E:stepCaseClickStart()
     self:poll(10, .3, function ()
         local Start = ml("Button.Start");
-        return GL.MasterLooterUI.ItemBoxHoldsValidItem and Start and not Start.disabled;
+        return GL.MasterLooterUI.ItemBoxHoldsValidItem and Start and not isDisabled(Start);
     end, "Roll started", "Master Looter UI did not accept the item", function ()
-        ml("EditBox.Duration"):SetText(tostring(self.timer));
-        ml("Button.Start").frame:Click();
+        local Duration = ml("EditBox.Duration");
+        if (type(Duration.text) == "function") then
+            Duration:text(tostring(self.timer));
+        else
+            Duration:SetText(tostring(self.timer));
+        end
+
+        local Start = ml("Button.Start");
+        (Start.frame or Start):Click();
     end);
 end
 
@@ -357,8 +402,7 @@ function E2E:stepCaseAssertRoll()
     local Case = self:currentCase();
 
     self:poll(15, .5, function ()
-        local Table = ml("Table.Players");
-        local Data = Table and Table.data or {};
+        local Data = listRows(ml("Table.Players"));
         if (#Data ~= self.expectedRolls or #GL.RollOff.CurrentRollOff.Rolls ~= self.expectedRolls) then
             return false;
         end
